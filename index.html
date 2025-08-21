@@ -1,0 +1,236 @@
+<p dir="ltr">import React, { useMemo, useState } from "react";<br>
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";<br>
+import { Input } from "@/components/ui/input";<br>
+import { Label } from "@/components/ui/label";<br>
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";<br>
+import { Button } from "@/components/ui/button";<br>
+import { AlertCircle, CheckCircle2, Info } from "lucide-react";</p>
+<p dir="ltr">// ---------- Helpers ----------<br>
+const badge = (status: "normal" | "high" | "low" | "empty") =&gt; {<br>
+&nbsp; const base = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium";<br>
+&nbsp; switch (status) {<br>
+&nbsp;&nbsp;&nbsp; case "normal":<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; return &lt;span className={`${base} bg-green-100 text-green-800`}&gt;&lt;CheckCircle2 className="h-3 w-3"/&gt; Normal&lt;/span&gt;;<br>
+&nbsp;&nbsp;&nbsp; case "high":<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; return &lt;span className={`${base} bg-red-100 text-red-800`}&gt;&lt;AlertCircle className="h-3 w-3"/&gt; High&lt;/span&gt;;<br>
+&nbsp;&nbsp;&nbsp; case "low":<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; return &lt;span className={`${base} bg-yellow-100 text-yellow-800`}&gt;&lt;AlertCircle className="h-3 w-3"/&gt; Low&lt;/span&gt;;<br>
+&nbsp;&nbsp;&nbsp; default:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; return &lt;span className={`${base} bg-gray-100 text-gray-700`}&gt;&lt;Info className="h-3 w-3"/&gt; &#8212;&lt;/span&gt;;<br>
+&nbsp; }<br>
+};</p>
+<p dir="ltr">function inRange(value: number, [min, max]: [number, number]) {<br>
+&nbsp; return value &gt;= min &amp;&amp; value &lt;= max;<br>
+}</p>
+<p dir="ltr">function statusFor(value: string, range: [number, number]) : "empty" | "normal" | "high" | "low" {<br>
+&nbsp; if (value === "" || value === undefined || value === null) return "empty";<br>
+&nbsp; const v = Number(value);<br>
+&nbsp; if (Number.isNaN(v)) return "empty";<br>
+&nbsp; if (inRange(v, range)) return "normal";<br>
+&nbsp; return v &lt; range[0] ? "low" : "high";<br>
+}</p>
+<p dir="ltr">// Normal ranges (adults). Some are sex-specific; we switch below by selectedSex.<br>
+const RANGES = {<br>
+&nbsp; vitals: {<br>
+&nbsp;&nbsp;&nbsp; hr: [60, 100], // bpm<br>
+&nbsp;&nbsp;&nbsp; sbp: [90, 120], // mmHg<br>
+&nbsp;&nbsp;&nbsp; dbp: [60, 80],&nbsp; // mmHg<br>
+&nbsp;&nbsp;&nbsp; rr: [12, 20],&nbsp;&nbsp; // breaths/min<br>
+&nbsp;&nbsp;&nbsp; temp: [36.1, 37.2], // &#176;C<br>
+&nbsp;&nbsp;&nbsp; spo2: [95, 100], // %<br>
+&nbsp;&nbsp;&nbsp; gcs: [15, 15], // score<br>
+&nbsp; },<br>
+&nbsp; labsCommon: {<br>
+&nbsp;&nbsp;&nbsp; wbc: [4.0, 11.0], // x10^9/L<br>
+&nbsp;&nbsp;&nbsp; plt: [150, 400],&nbsp; // x10^9/L<br>
+&nbsp;&nbsp;&nbsp; na: [135, 145],&nbsp;&nbsp; // mmol/L<br>
+&nbsp;&nbsp;&nbsp; k: [3.5, 5.0],<br>
+&nbsp;&nbsp;&nbsp; cl: [98, 106],<br>
+&nbsp;&nbsp;&nbsp; hco3: [22, 28],<br>
+&nbsp;&nbsp;&nbsp; bun: [7, 20], // mg/dL<br>
+&nbsp;&nbsp;&nbsp; glu: [70, 140], // mg/dL (random)<br>
+&nbsp;&nbsp;&nbsp; ast: [10, 40], // U/L<br>
+&nbsp;&nbsp;&nbsp; alt: [7, 56],&nbsp; // U/L<br>
+&nbsp;&nbsp;&nbsp; alp: [44, 147], // U/L<br>
+&nbsp;&nbsp;&nbsp; tbil: [0.1, 1.2], // mg/dL<br>
+&nbsp;&nbsp;&nbsp; inr: [0.8, 1.2],<br>
+&nbsp;&nbsp;&nbsp; pt: [11, 13.5], // sec (assay dependent)<br>
+&nbsp;&nbsp;&nbsp; aptt: [25, 35], // sec (assay dependent)<br>
+&nbsp;&nbsp;&nbsp; trop: [0, 0.04], // ng/mL (assay dependent)<br>
+&nbsp;&nbsp;&nbsp; lact: [0.5, 2.0], // mmol/L<br>
+&nbsp;&nbsp;&nbsp; crp: [0, 10], // mg/L<br>
+&nbsp; },<br>
+&nbsp; hb: {<br>
+&nbsp;&nbsp;&nbsp; male: [13.5, 17.5],<br>
+&nbsp;&nbsp;&nbsp; female: [12.0, 15.5],<br>
+&nbsp; },<br>
+&nbsp; creat: {<br>
+&nbsp;&nbsp;&nbsp; male: [0.74, 1.35],<br>
+&nbsp;&nbsp;&nbsp; female: [0.59, 1.04],<br>
+&nbsp; }<br>
+} as const;</p>
+<p dir="ltr">// ---------- UI Components ----------<br>
+const Field = ({ id, label, unit, range, value, onChange }:{<br>
+&nbsp; id: string;<br>
+&nbsp; label: string;<br>
+&nbsp; unit?: string;<br>
+&nbsp; range: [number, number];<br>
+&nbsp; value: string;<br>
+&nbsp; onChange: (v: string) =&gt; void;<br>
+}) =&gt; {<br>
+&nbsp; const s = statusFor(value, range);<br>
+&nbsp; return (<br>
+&nbsp;&nbsp;&nbsp; &lt;div className="grid grid-cols-12 items-center gap-2 py-1"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Label htmlFor={id} className="col-span-3 text-sm font-medium"&gt;{label}&lt;/Label&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="col-span-4"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Input id={id} type="number" inputMode="decimal" value={value} onChange={(e)=&gt;onChange(e.target.value)} placeholder=""/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="col-span-2 text-sm text-gray-500"&gt;{unit || ""}&lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="col-span-3 flex flex-col items-end text-xs"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div&gt;{badge(s)}&lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="text-[11px] text-gray-500"&gt;Normal: {range[0]} &#8211; {range[1]} {unit || ""}&lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp; );<br>
+};</p>
+<p dir="ltr">export default function ERQuickCheck() {<br>
+&nbsp; const [sex, setSex] = useState&lt;"male"|"female"&gt;("male");<br>
+&nbsp; const [vitals, setVitals] = useState({ hr:"", sbp:"", dbp:"", rr:"", temp:"", spo2:"", gcs:"" });<br>
+&nbsp; const [labs, setLabs] = useState({<br>
+&nbsp;&nbsp;&nbsp; wbc:"", hb:"", plt:"", na:"", k:"", cl:"", hco3:"", bun:"", creat:"", glu:"", ast:"", alt:"", alp:"", tbil:"", pt:"", inr:"", aptt:"", trop:"", lact:"", crp:""<br>
+&nbsp; });</p>
+<p dir="ltr">&nbsp; const hbRange = sex === "male" ? RANGES.hb.male : RANGES.hb.female;<br>
+&nbsp; const creatRange = sex === "male" ? RANGES.creat.male : RANGES.creat.female;</p>
+<p dir="ltr">&nbsp; const vitalsFlags = useMemo(()=&gt;({<br>
+&nbsp;&nbsp;&nbsp; hr: statusFor(vitals.hr, RANGES.vitals.hr),<br>
+&nbsp;&nbsp;&nbsp; sbp: statusFor(vitals.sbp, RANGES.vitals.sbp),<br>
+&nbsp;&nbsp;&nbsp; dbp: statusFor(vitals.dbp, RANGES.vitals.dbp),<br>
+&nbsp;&nbsp;&nbsp; rr: statusFor(vitals.rr, RANGES.vitals.rr),<br>
+&nbsp;&nbsp;&nbsp; temp: statusFor(vitals.temp, RANGES.vitals.temp),<br>
+&nbsp;&nbsp;&nbsp; spo2: statusFor(vitals.spo2, RANGES.vitals.spo2),<br>
+&nbsp;&nbsp;&nbsp; gcs: statusFor(vitals.gcs, RANGES.vitals.gcs),<br>
+&nbsp; }), [vitals]);</p>
+<p dir="ltr">&nbsp; const labFlags = useMemo(()=&gt;({<br>
+&nbsp;&nbsp;&nbsp; wbc: statusFor(labs.wbc, RANGES.labsCommon.wbc),<br>
+&nbsp;&nbsp;&nbsp; hb: statusFor(labs.hb, hbRange),<br>
+&nbsp;&nbsp;&nbsp; plt: statusFor(labs.plt, RANGES.labsCommon.plt),<br>
+&nbsp;&nbsp;&nbsp; na: statusFor(labs.na, RANGES.labsCommon.na),<br>
+&nbsp;&nbsp;&nbsp; k: statusFor(labs.k, RANGES.labsCommon.k),<br>
+&nbsp;&nbsp;&nbsp; cl: statusFor(labs.cl, RANGES.labsCommon.cl),<br>
+&nbsp;&nbsp;&nbsp; hco3: statusFor(labs.hco3, RANGES.labsCommon.hco3),<br>
+&nbsp;&nbsp;&nbsp; bun: statusFor(labs.bun, RANGES.labsCommon.bun),<br>
+&nbsp;&nbsp;&nbsp; creat: statusFor(labs.creat, creatRange),<br>
+&nbsp;&nbsp;&nbsp; glu: statusFor(labs.glu, RANGES.labsCommon.glu),<br>
+&nbsp;&nbsp;&nbsp; ast: statusFor(labs.ast, RANGES.labsCommon.ast),<br>
+&nbsp;&nbsp;&nbsp; alt: statusFor(labs.alt, RANGES.labsCommon.alt),<br>
+&nbsp;&nbsp;&nbsp; alp: statusFor(labs.alp, RANGES.labsCommon.alp),<br>
+&nbsp;&nbsp;&nbsp; tbil: statusFor(labs.tbil, RANGES.labsCommon.tbil),<br>
+&nbsp;&nbsp;&nbsp; pt: statusFor(labs.pt, RANGES.labsCommon.pt),<br>
+&nbsp;&nbsp;&nbsp; inr: statusFor(labs.inr, RANGES.labsCommon.inr),<br>
+&nbsp;&nbsp;&nbsp; aptt: statusFor(labs.aptt, RANGES.labsCommon.aptt),<br>
+&nbsp;&nbsp;&nbsp; trop: statusFor(labs.trop, RANGES.labsCommon.trop),<br>
+&nbsp;&nbsp;&nbsp; lact: statusFor(labs.lact, RANGES.labsCommon.lact),<br>
+&nbsp;&nbsp;&nbsp; crp: statusFor(labs.crp, RANGES.labsCommon.crp),<br>
+&nbsp; }), [labs, sex]);</p>
+<p dir="ltr">&nbsp; const overallVitalsStatus = useMemo(()=&gt;{<br>
+&nbsp;&nbsp;&nbsp; const vals = Object.values(vitalsFlags).filter(v=&gt;v!=="empty");<br>
+&nbsp;&nbsp;&nbsp; if (vals.length===0) return "&#8212;";<br>
+&nbsp;&nbsp;&nbsp; return vals.every(v=&gt;v==="normal") ? "All vitals within normal range" : "One or more vitals are out of range";<br>
+&nbsp; }, [vitalsFlags]);</p>
+<p dir="ltr">&nbsp; const overallLabsStatus = useMemo(()=&gt;{<br>
+&nbsp;&nbsp;&nbsp; const vals = Object.values(labFlags).filter(v=&gt;v!=="empty");<br>
+&nbsp;&nbsp;&nbsp; if (vals.length===0) return "&#8212;";<br>
+&nbsp;&nbsp;&nbsp; return vals.every(v=&gt;v==="normal") ? "All labs within normal range" : "One or more labs are out of range";<br>
+&nbsp; }, [labFlags]);</p>
+<p dir="ltr">&nbsp; const resetAll = () =&gt; {<br>
+&nbsp;&nbsp;&nbsp; setVitals({ hr:"", sbp:"", dbp:"", rr:"", temp:"", spo2:"", gcs:"" });<br>
+&nbsp;&nbsp;&nbsp; setLabs({ wbc:"", hb:"", plt:"", na:"", k:"", cl:"", hco3:"", bun:"", creat:"", glu:"", ast:"", alt:"", alp:"", tbil:"", pt:"", inr:"", aptt:"", trop:"", lact:"", crp:"" });<br>
+&nbsp; };</p>
+<p dir="ltr">&nbsp; return (<br>
+&nbsp;&nbsp;&nbsp; &lt;div className="mx-auto max-w-6xl p-6"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {/* Header */}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;header className="mb-6 flex items-center justify-between"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;h1 className="text-2xl font-bold tracking-tight"&gt;ER Quick Check&lt;/h1&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;p className="text-sm text-gray-600"&gt;&#1608;&#1575;&#1580;&#1607;&#1577; &#1587;&#1585;&#1610;&#1593;&#1577; &#1604;&#1604;&#1583;&#1603;&#1578;&#1608;&#1585;: &lt;span className="font-semibold"&gt;&#1583;&#1603;&#1578;&#1608;&#1585; &#1605;&#1581;&#1605;&#1583; &#1601;&#1608;&#1586;&#1610; &#1575;&#1587;&#1578;&#1588;&#1575;&#1585;&#1610; &#1575;&#1604;&#1591;&#1608;&#1575;&#1585;&#1610;&lt;/span&gt;&lt;/p&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="flex items-center gap-2"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Select value={sex} onValueChange={(v)=&gt;setSex(v as any)}&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;SelectTrigger className="w-[160px]"&gt;&lt;SelectValue placeholder="Sex"/&gt;&lt;/SelectTrigger&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;SelectContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;SelectItem value="male"&gt;Male&lt;/SelectItem&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;SelectItem value="female"&gt;Female&lt;/SelectItem&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/SelectContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/Select&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Button variant="secondary" onClick={resetAll}&gt;Clear&lt;/Button&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/header&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {/* Vitals */}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Card className="mb-6 shadow-sm"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardHeader&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardTitle&gt;Vital Signs&lt;/CardTitle&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/CardHeader&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="grid grid-cols-1 gap-3"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="hr" label="Heart Rate" unit="bpm" range={RANGES.vitals.hr as [number, number]} value={vitals.hr} onChange={(v)=&gt;setVitals(p=&gt;({...p, hr:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="sbp" label="Systolic BP" unit="mmHg" range={RANGES.vitals.sbp as [number, number]} value={vitals.sbp} onChange={(v)=&gt;setVitals(p=&gt;({...p, sbp:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="dbp" label="Diastolic BP" unit="mmHg" range={RANGES.vitals.dbp as [number, number]} value={vitals.dbp} onChange={(v)=&gt;setVitals(p=&gt;({...p, dbp:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="rr" label="Respiratory Rate" unit="breaths/min" range={RANGES.vitals.rr as [number, number]} value={vitals.rr} onChange={(v)=&gt;setVitals(p=&gt;({...p, rr:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="temp" label="Temperature" unit="&#176;C" range={RANGES.vitals.temp as [number, number]} value={vitals.temp} onChange={(v)=&gt;setVitals(p=&gt;({...p, temp:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="spo2" label="SpO&#8322;" unit="%" range={RANGES.vitals.spo2 as [number, number]} value={vitals.spo2} onChange={(v)=&gt;setVitals(p=&gt;({...p, spo2:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="gcs" label="GCS" range={RANGES.vitals.gcs as [number, number]} value={vitals.gcs} onChange={(v)=&gt;setVitals(p=&gt;({...p, gcs:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="mt-3 text-sm"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;span className="font-medium"&gt;Summary:&lt;/span&gt; {overallVitalsStatus}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/CardContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/Card&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {/* Labs */}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Card className="mb-6 shadow-sm"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardHeader&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardTitle&gt;Emergency Labs&lt;/CardTitle&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/CardHeader&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;CardContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="grid grid-cols-1 gap-3"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="wbc" label="WBC" unit="&#215;10&#8313;/L" range={RANGES.labsCommon.wbc as [number, number]} value={labs.wbc} onChange={(v)=&gt;setLabs(p=&gt;({...p, wbc:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="hb" label="Hemoglobin" unit="g/dL" range={hbRange as [number, number]} value={labs.hb} onChange={(v)=&gt;setLabs(p=&gt;({...p, hb:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="plt" label="Platelets" unit="&#215;10&#8313;/L" range={RANGES.labsCommon.plt as [number, number]} value={labs.plt} onChange={(v)=&gt;setLabs(p=&gt;({...p, plt:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="na" label="Sodium" unit="mmol/L" range={RANGES.labsCommon.na as [number, number]} value={labs.na} onChange={(v)=&gt;setLabs(p=&gt;({...p, na:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="k" label="Potassium" unit="mmol/L" range={RANGES.labsCommon.k as [number, number]} value={labs.k} onChange={(v)=&gt;setLabs(p=&gt;({...p, k:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="cl" label="Chloride" unit="mmol/L" range={RANGES.labsCommon.cl as [number, number]} value={labs.cl} onChange={(v)=&gt;setLabs(p=&gt;({...p, cl:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="hco3" label="Bicarbonate (HCO&#8323;&#8315;)" unit="mmol/L" range={RANGES.labsCommon.hco3 as [number, number]} value={labs.hco3} onChange={(v)=&gt;setLabs(p=&gt;({...p, hco3:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="bun" label="BUN" unit="mg/dL" range={RANGES.labsCommon.bun as [number, number]} value={labs.bun} onChange={(v)=&gt;setLabs(p=&gt;({...p, bun:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="creat" label="Creatinine" unit="mg/dL" range={creatRange as [number, number]} value={labs.creat} onChange={(v)=&gt;setLabs(p=&gt;({...p, creat:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="glu" label="Glucose (random)" unit="mg/dL" range={RANGES.labsCommon.glu as [number, number]} value={labs.glu} onChange={(v)=&gt;setLabs(p=&gt;({...p, glu:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="ast" label="AST" unit="U/L" range={RANGES.labsCommon.ast as [number, number]} value={labs.ast} onChange={(v)=&gt;setLabs(p=&gt;({...p, ast:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="alt" label="ALT" unit="U/L" range={RANGES.labsCommon.alt as [number, number]} value={labs.alt} onChange={(v)=&gt;setLabs(p=&gt;({...p, alt:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="alp" label="ALP" unit="U/L" range={RANGES.labsCommon.alp as [number, number]} value={labs.alp} onChange={(v)=&gt;setLabs(p=&gt;({...p, alp:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="tbil" label="Total Bilirubin" unit="mg/dL" range={RANGES.labsCommon.tbil as [number, number]} value={labs.tbil} onChange={(v)=&gt;setLabs(p=&gt;({...p, tbil:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="pt" label="PT" unit="sec" range={RANGES.labsCommon.pt as [number, number]} value={labs.pt} onChange={(v)=&gt;setLabs(p=&gt;({...p, pt:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="inr" label="INR" range={RANGES.labsCommon.inr as [number, number]} value={labs.inr} onChange={(v)=&gt;setLabs(p=&gt;({...p, inr:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="aptt" label="aPTT" unit="sec" range={RANGES.labsCommon.aptt as [number, number]} value={labs.aptt} onChange={(v)=&gt;setLabs(p=&gt;({...p, aptt:v}))}/&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="trop" label="Troponin (I/T)" unit="ng/mL" range={RANGES.labsCommon.trop as [number, number]} value={labs.trop} onChange={(v)=&gt;setLabs(p=&gt;({...p, trop:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="lact" label="Lactate" unit="mmol/L" range={RANGES.labsCommon.lact as [number, number]} value={labs.lact} onChange={(v)=&gt;setLabs(p=&gt;({...p, lact:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;Field id="crp" label="CRP" unit="mg/L" range={RANGES.labsCommon.crp as [number, number]} value={labs.crp} onChange={(v)=&gt;setLabs(p=&gt;({...p, crp:v}))}/&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="mt-3 text-sm"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;span className="font-medium"&gt;Summary:&lt;/span&gt; {overallLabsStatus}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;div className="mt-4 rounded-lg bg-blue-50 p-3 text-xs text-blue-900"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;p className="mb-1 font-medium"&gt;Notes&lt;/p&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;ul className="list-disc pl-4"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;li&gt;Reference (normal) ranges are for adults and may vary by laboratory and assay.&lt;/li&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;li&gt;PT/INR, aPTT, and Troponin cutoffs are assay-dependent&#8212;always interpret with your lab's reference.&lt;/li&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;li&gt;Glucose range shown is for random samples. Fasting normal is typically 70&#8211;99 mg/dL.&lt;/li&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/ul&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/CardContent&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/Card&gt;</p>
+<p dir="ltr">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; {/* Footer */}<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;footer className="mt-6 text-center text-xs text-gray-500"&gt;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &#169; {new Date().getFullYear()} &#8212; &#1583;&#1603;&#1578;&#1608;&#1585; &#1605;&#1581;&#1605;&#1583; &#1601;&#1608;&#1586;&#1610; &#1575;&#1587;&#1578;&#1588;&#1575;&#1585;&#1610; &#1575;&#1604;&#1591;&#1608;&#1575;&#1585;&#1610; &#8212; ER Quick Check<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &lt;/footer&gt;<br>
+&nbsp;&nbsp;&nbsp; &lt;/div&gt;<br>
+&nbsp; );<br>
+}<br>
+</p>
